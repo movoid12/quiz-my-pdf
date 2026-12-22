@@ -214,6 +214,8 @@ run('trivy', [
   'fs',
   '--scanners',
   'vuln,misconfig',
+  '--severity',
+  'CRITICAL,HIGH',
   '--format',
   'json',
   '--output',
