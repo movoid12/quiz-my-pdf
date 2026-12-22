@@ -11,7 +11,7 @@ const HTML_REPORT = join(REPORT_DIR, 'report.html');
 const COMMENT_FILE = join(REPORT_DIR, 'comment.md');
 const COMMENT_MARKER = '<!-- trivy-pr-report -->';
 const MAX_ROWS = 100;
-const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];
+const SEVERITIES = ['CRITICAL', 'HIGH'];
 
 function run(command, args) {
   execFileSync(command, args, { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -24,16 +24,12 @@ function escapeCell(value) {
     .trim();
 }
 
-function severityOf(item) {
-  return SEVERITIES.includes(item.Severity) ? item.Severity : 'UNKNOWN';
-}
-
 function countBySeverity(items) {
   const counts = Object.fromEntries(
     SEVERITIES.map((severity) => [severity, 0]),
   );
   for (const item of items) {
-    counts[severityOf(item)] += 1;
+    counts[item.Severity] += 1;
   }
   return counts;
 }
@@ -84,7 +80,7 @@ function buildComment(report) {
   }
 
   const bySeverity = (a, b) =>
-    SEVERITIES.indexOf(severityOf(a)) - SEVERITIES.indexOf(severityOf(b));
+    SEVERITIES.indexOf(a.Severity) - SEVERITIES.indexOf(b.Severity);
   vulnerabilities.sort(bySeverity);
   misconfigurations.sort(bySeverity);
 
@@ -96,8 +92,8 @@ function buildComment(report) {
     '',
     'Scanned **vulnerabilities** and **misconfigurations**.',
     '',
-    '| Scanner | Critical | High | Medium | Low | Unknown | Total |',
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+    '| Scanner | Critical | High | Total |',
+    '| --- | ---: | ---: | ---: |',
     summaryRow('Vulnerabilities', vulnCounts),
     summaryRow('Misconfigurations', misconfigCounts),
   ];
@@ -122,7 +118,7 @@ function buildComment(report) {
   if (vulnerabilities.length > 0) {
     const rows = vulnerabilities.map(
       (item) =>
-        `| ${escapeCell(severityOf(item))} | ${idCell(item)} | ${escapeCell(item.PkgName)} | ${escapeCell(item.InstalledVersion)} | ${escapeCell(item.FixedVersion) || '—'} | ${escapeCell(item.Title)} |`,
+        `| ${escapeCell(item.Severity)} | ${idCell(item)} | ${escapeCell(item.PkgName)} | ${escapeCell(item.InstalledVersion)} | ${escapeCell(item.FixedVersion) || '—'} | ${escapeCell(item.Title)} |`,
     );
     lines.push(
       '',
@@ -138,7 +134,7 @@ function buildComment(report) {
   if (misconfigurations.length > 0) {
     const rows = misconfigurations.map(
       (item) =>
-        `| ${escapeCell(severityOf(item))} | ${idCell(item)} | ${escapeCell(item.target)} | ${escapeCell(item.Title)} | ${escapeCell(item.Message)} |`,
+        `| ${escapeCell(item.Severity)} | ${idCell(item)} | ${escapeCell(item.target)} | ${escapeCell(item.Title)} | ${escapeCell(item.Message)} |`,
     );
     lines.push(
       '',
