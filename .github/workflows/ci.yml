@@ -34,6 +34,7 @@ jobs:
         run: biome ci .
 
   trivy:
+    name: Trivy security report (report-only)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -52,6 +53,7 @@ jobs:
           cache: true
 
       - name: Scan and comment Trivy report
+        continue-on-error: true
         run: node .github/scripts/trivy-report.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}

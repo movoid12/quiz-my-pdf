@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const REPORT_DIR = 'trivy-report';
 const JSON_REPORT = join(REPORT_DIR, 'report.json');
@@ -66,7 +67,7 @@ function section(title, headers, rows, total) {
   return lines.join('\n');
 }
 
-function buildComment(report) {
+export function buildComment(report) {
   const vulnerabilities = [];
   const misconfigurations = [];
 
@@ -204,47 +205,56 @@ async function upsertPullRequestComment(body) {
   }
 }
 
-mkdirSync(REPORT_DIR, { recursive: true });
+async function main() {
+  mkdirSync(REPORT_DIR, { recursive: true });
 
-run('trivy', [
-  'fs',
-  '--scanners',
-  'vuln,misconfig',
-  '--severity',
-  'CRITICAL,HIGH',
-  '--format',
-  'json',
-  '--output',
-  JSON_REPORT,
-  '.',
-]);
+  run('trivy', [
+    'fs',
+    '--scanners',
+    'vuln,misconfig',
+    '--severity',
+    'CRITICAL,HIGH',
+    '--format',
+    'json',
+    '--output',
+    JSON_REPORT,
+    '.',
+  ]);
 
-const trivyPath = execFileSync('sh', ['-c', 'command -v trivy'], {
-  encoding: 'utf8',
-}).trim();
-const htmlTemplate = join(dirname(trivyPath), 'contrib', 'html.tpl');
-if (!existsSync(htmlTemplate)) {
-  throw new Error(`Trivy default template not found at ${htmlTemplate}`);
+  const trivyPath = execFileSync('sh', ['-c', 'command -v trivy'], {
+    encoding: 'utf8',
+  }).trim();
+  const htmlTemplate = join(dirname(trivyPath), 'contrib', 'html.tpl');
+  if (!existsSync(htmlTemplate)) {
+    throw new Error(`Trivy default template not found at ${htmlTemplate}`);
+  }
+  run('trivy', [
+    'convert',
+    '--format',
+    'template',
+    '--template',
+    `@${htmlTemplate}`,
+    '--output',
+    HTML_REPORT,
+    JSON_REPORT,
+  ]);
+
+  const report = JSON.parse(readFileSync(JSON_REPORT, 'utf8'));
+  const comment = buildComment(report);
+  writeFileSync(COMMENT_FILE, comment);
+
+  if (process.env.PR_NUMBER) {
+    await upsertPullRequestComment(comment);
+    console.log('Posted Trivy report comment on PR');
+  } else {
+    console.log(comment);
+    console.log('PR_NUMBER not set, skipping PR comment');
+  }
 }
-run('trivy', [
-  'convert',
-  '--format',
-  'template',
-  '--template',
-  `@${htmlTemplate}`,
-  '--output',
-  HTML_REPORT,
-  JSON_REPORT,
-]);
 
-const report = JSON.parse(readFileSync(JSON_REPORT, 'utf8'));
-const comment = buildComment(report);
-writeFileSync(COMMENT_FILE, comment);
-
-if (process.env.PR_NUMBER) {
-  await upsertPullRequestComment(comment);
-  console.log('Posted Trivy report comment on PR');
-} else {
-  console.log(comment);
-  console.log('PR_NUMBER not set, skipping PR comment');
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  await main();
 }
