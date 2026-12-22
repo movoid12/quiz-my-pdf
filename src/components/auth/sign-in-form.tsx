@@ -1,7 +1,7 @@
 'use client';
 
 import { Link, useRouter } from '@tanstack/react-router';
-import { type SyntheticEvent, useState } from 'react';
+import { type SyntheticEvent, useEffect, useState } from 'react';
 import { GoogleIcon } from '@/components/ui/icons/google-icon';
 import { authClient } from '@/lib/auth-client';
 import { routes } from '@/lib/routes';
@@ -16,6 +16,11 @@ export const SignInForm = ({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   const handleSignIn = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -88,7 +93,7 @@ export const SignInForm = ({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             required
-            disabled={loading}
+            disabled={loading || !hydrated}
             className="input input-bordered w-full"
           />
         </label>
@@ -102,14 +107,14 @@ export const SignInForm = ({
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
             required
-            disabled={loading}
+            disabled={loading || !hydrated}
             className="input input-bordered w-full"
           />
         </label>
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || !hydrated}
           className="btn btn-primary w-full mt-2"
         >
           {loading ? (
@@ -124,7 +129,7 @@ export const SignInForm = ({
         <button
           type="button"
           onClick={handleGoogleSignIn}
-          disabled={loading}
+          disabled={loading || !hydrated}
           className="btn btn-outline w-full gap-2"
         >
           <GoogleIcon className="w-5 h-5" />
